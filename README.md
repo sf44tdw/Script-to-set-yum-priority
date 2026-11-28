@@ -12,6 +12,27 @@
 
 設定変更時は、DNF の設定情報から取得したリポジトリ設定ディレクトリを使います。DNF 5 の場合は、存在すれば `/etc/dnf/repos.override.d` と `/usr/share/dnf5/repos.override.d` もバックアップ対象になります。
 
+## RPM パッケージ
+
+GitHub Releases に添付された RPM をダウンロードし、次のようにインストールできます。
+
+```bash
+sudo dnf install ./set-yum-priority-バージョン-1.noarch.rpm
+sudo /usr/bin/set-yum-priority.sh -l
+```
+
+RPM は DNF と RPM を依存関係として指定します。利用する DNF のバージョンに対応した `config-manager` プラグインは別途必要です。リポジトリにライセンスの指定がないため、RPM のライセンス欄は `LicenseRef-Unknown` です。
+
+ローカルでビルドするには、RPM ビルドツールを用意し、リポジトリのルートで次を実行します。
+
+```bash
+rpmbuild -bb set-yum-priority.spec \
+  --define "_sourcedir $PWD" \
+  --define "package_version 1.2.3"
+```
+
+`package_version` を省略した場合のバージョンは `0.1.0` です。リリースを公開すると、タグ（例: `v1.2.3` または `1.2.3`）をバージョンに使用して RPM をビルドし、リリースに添付します。タグは数字とドットで構成し、先頭に `v` を付けることもできます。RPM のリリース番号は `1` で、`el10` のような OS 固有のサフィックスは付けません。
+
 ## 使い方
 
 ```bash
