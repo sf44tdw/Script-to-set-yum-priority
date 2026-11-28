@@ -54,3 +54,7 @@ sudo /path/to/set-yum-priority.sh -l
 - 多重起動を防ぐため、`/tmp/set-yum-priority.sh.lock` をロックとして使用します。
 - 一時ファイルは `/tmp` に作成し、終了時に削除します。
 - DNF からリポジトリ設定ディレクトリを取得できない場合や、バックアップに失敗した場合は設定を続行しません。
+
+## ShellCheck
+
+`master` への push と、`master` を対象とする pull request で ShellCheck を実行します。Git で管理する `.sh`、`.bash`、`.dash`、`.ksh` ファイルと、シェルの shebang を持つファイルを検査し、指摘があればワークフローは失敗します。

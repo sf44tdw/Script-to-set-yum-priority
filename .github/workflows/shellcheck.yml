@@ -1,0 +1,31 @@
+name: ShellCheck
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+    branches: [master]
+
+permissions:
+  contents: read
+
+jobs:
+  shellcheck:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check shell scripts
+        shell: bash
+        run: |
+          git ls-files -z > "$RUNNER_TEMP/tracked-files"
+          status=0
+          while IFS= read -r -d '' file; do
+            [[ -f "$file" && ! -L "$file" ]] || continue
+            first_line=$(head -n 1 -- "$file")
+            if [[ "$file" == *.sh || "$file" == *.bash || "$file" == *.dash || "$file" == *.ksh ]] ||
+               [[ "$first_line" =~ ^\#![[:space:]]*/([^[:space:]]*/)*(sh|bash|dash|ksh)([[:space:]]|$) ]] ||
+               [[ "$first_line" =~ ^\#![[:space:]]*/([^[:space:]]*/)*env[[:space:]]+(-S[[:space:]]+)?(sh|bash|dash|ksh)([[:space:]]|$) ]]; then
+              shellcheck --format=gcc -- "./$file" || status=1
+            fi
+          done < "$RUNNER_TEMP/tracked-files"
+          exit "$status"
