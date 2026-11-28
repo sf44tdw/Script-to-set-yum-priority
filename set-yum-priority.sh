@@ -12,20 +12,24 @@ readonly ROOT_BASH_PROFILE_PATH="${ROOT_HOME}/.bash_profile"
 readonly ROOT_PROFILE_PATH="${ROOT_HOME}/.profile"
 
 if [ -f "${ROOT_BASH_PROFILE_PATH}" ]; then
+  # shellcheck source=/dev/null
   source "${ROOT_BASH_PROFILE_PATH}" >/dev/null 2>&1 || exit 200
 elif [ -f "${ROOT_PROFILE_PATH}" ]; then
+  # shellcheck source=/dev/null
   source "${ROOT_PROFILE_PATH}" >/dev/null 2>&1 || exit 210
 else
   exit 220
 fi
 
 #このスクリプトの名前。
-readonly MY_NAME="$(basename "${0}")"
+MY_NAME="$(basename "${0}")"
+readonly MY_NAME
 
 #ロックファイルのパス
 _lockfile="/tmp/${MY_NAME}.lock"
 
-readonly MY_EXEC_DATE="$(date +%Y%m%d-%H%M%S)"
+MY_EXEC_DATE="$(date +%Y%m%d-%H%M%S)"
+readonly MY_EXEC_DATE
 readonly MY_PID="${$}"
 
 readonly ETCDIR="/etc"
@@ -52,6 +56,8 @@ function delete_lock_file_and_exit() {
 	local -r TEMP_DIR_PATH="${1}"
 	delete_tempdir "${TEMP_DIR_PATH}"
 	local -r EXIT_CODE="${2}"
+	# expr validates the input and distinguishes invalid numbers by its exit status.
+	# shellcheck disable=SC2003
 	expr "${EXIT_CODE}" + 1 >/dev/null 2>&1
 	local -r ret="${?}"
 	if [ "${ret}" -ge 2 ]; then
@@ -99,7 +105,7 @@ function get_priority_info() {
 	echo
 	echo "Priority parameter from repo command."
 	echo "======================="
-	for repo in $(cat "${REPOSITORY_LIST}"); do
+	while IFS= read -r repo; do
 		REPO_INFO_FROM_COMMAND=$(LC_ALL=C "${COMMAND}" --noplugins repoinfo "${repo}" 2>/dev/null)
 		REPO_PRIORITY_INFO=$(printf '%s\n' "${REPO_INFO_FROM_COMMAND}" | awk -F': *' '
 			/^Repo ID[[:space:]]*:/ || /^Repo-id[[:space:]]*:/ { repo_id = $2 }
@@ -121,7 +127,7 @@ function get_priority_info() {
 				}')
 		fi
 		[ -n "${REPO_PRIORITY_INFO}" ] && echo "${REPO_PRIORITY_INFO}"
-	done
+	done < "${REPOSITORY_LIST}"
 	echo "======================="
 	echo
 	return 0
@@ -172,7 +178,8 @@ mkdir -p "${TEMPDIR}"
 MANAGE_COMMAND=""
 
 DNF=0
-readonly DNF_PACKAGE_LIST=$(rpm -qa | grep dnf)
+DNF_PACKAGE_LIST=$(rpm -qa | grep dnf)
+readonly DNF_PACKAGE_LIST
 DNF=$(echo "${DNF_PACKAGE_LIST}" | wc -l)
 
 if [ "${DNF}" -ne 0 ]; then
@@ -219,19 +226,19 @@ ${REPOLIST_COMMAND} >/dev/null 2>&1
 ${REPOLIST_COMMAND} >"${TEMPFILE_1}"
 
 #リポジトリIDの頭に余計な*があれば除去する。(例:fedoraのdnfコマンド)
-cat "${TEMPFILE_1}" | sed -e "s/\*//" >"${TEMPFILE_2}"
+sed -e "s/\*//" "${TEMPFILE_1}" >"${TEMPFILE_2}"
 
 #フィールド名の除去
-cat "${TEMPFILE_2}" | sed -e "1d" | sed -e "/repolist:/d" >"${TEMPFILE_3}"
+sed -e "1d" -e "/repolist:/d" "${TEMPFILE_2}" >"${TEMPFILE_3}"
 
 #リポジトリID抽出
-cat "${TEMPFILE_3}" | awk '{print $1}' >"${TEMPFILE_4}"
+awk '{print $1}' "${TEMPFILE_3}" >"${TEMPFILE_4}"
 
 #リポジトリIDに要らないスラッシュつき文字列があれば除去する。(例:CentOS7のアーキテクチャ名)
-cat "${TEMPFILE_4}" | sed -e "s/\/.*//" >"${TEMPFILE_5}"
+sed -e "s/\/.*//" "${TEMPFILE_4}" >"${TEMPFILE_5}"
 
 #リポジトリID重複除去
-cat "${TEMPFILE_5}" | sort | uniq >"${TEMPFILE_6}"
+sort "${TEMPFILE_5}" | uniq >"${TEMPFILE_6}"
 
 [ "${ENABLE_l}" = "t" ] && get_priority_info "${TEMPFILE_6}" "${MANAGE_COMMAND}" && delete_lock_file_and_exit "${TEMPDIR}" 0
 
@@ -256,11 +263,13 @@ cat "${TEMPFILE_6}"
 echo "======================="
 echo
 
-#forループにしないとreadが入力待ちにならない。
-for repo in $(cat "${TEMPFILE_6}"); do
+#リポジトリ一覧を読み込んでからループし、readは標準入力から対話入力を受け取る。
+mapfile -t REPOSITORIES < "${TEMPFILE_6}"
+for repo in "${REPOSITORIES[@]}"; do
 	priority="0"
 	until [ "${priority}" -ne 0 ]; do
 		read -r -p "priority for repo ${repo} = ?(1-99)" priority
+		# shellcheck disable=SC2003
 		expr "${priority}" + 1 >&/dev/null
 		ret="${?}"
 		if [ "${ret}" -ge 2 ]; then
